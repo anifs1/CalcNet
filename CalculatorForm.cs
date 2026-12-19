@@ -5,7 +5,7 @@ namespace CalcNet;
 
 public sealed class CalculatorForm : Form
 {
-    private readonly Label _display;
+    private readonly LcdDisplay _display;
     private decimal _storedValue;
     private string? _pendingOperator;
     private string _currentInput = "0";
@@ -45,16 +45,13 @@ public sealed class CalculatorForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(root);
 
-        _display = new Label
+        _display = new LcdDisplay
         {
             Dock = DockStyle.Fill,
             BackColor = DisplayColor,
-            ForeColor = Color.White,
+            ForeColor = Color.FromArgb(174, 255, 126),
             Text = "0",
-            TextAlign = ContentAlignment.MiddleRight,
-            Font = new Font("Segoe UI", 28F, FontStyle.Regular),
-            Padding = new Padding(10, 0, 14, 0),
-            AutoEllipsis = true
+            Padding = new Padding(12, 10, 16, 10)
         };
         root.Controls.Add(_display, 0, 0);
 
@@ -351,5 +348,105 @@ internal static class ControlExtensions
     {
         action(value);
         return value;
+    }
+}
+
+
+/// <summary>
+/// LCD-style seven-segment display used by the calculator.
+/// </summary>
+internal sealed class LcdDisplay : Control
+{
+    private static readonly Color LitColor = Color.FromArgb(174, 255, 126);
+    private static readonly Color UnlitColor = Color.FromArgb(43, 61, 39);
+
+    public LcdDisplay()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+    }
+
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+        var value = Text ?? "0";
+        if (value.Length == 0) value = "0";
+
+        if (value.Any(c => !char.IsDigit(c) && c != '.' && c != '-'))
+        {
+            using var errorFont = new Font("Segoe UI", 17F, FontStyle.Bold);
+            using var errorBrush = new SolidBrush(ForeColor);
+            var errorSize = e.Graphics.MeasureString(value, errorFont);
+            e.Graphics.DrawString(value, errorFont, errorBrush,
+                Math.Max(Padding.Left, Width - Padding.Right - errorSize.Width),
+                (Height - errorSize.Height) / 2);
+            return;
+        }
+
+        const float digitWidth = 34f;
+        const float digitHeight = 58f;
+        const float gap = 7f;
+        const float thickness = 5f;
+        var totalWidth = value.Sum(c => c == '.' ? 9f : digitWidth + gap) - gap;
+        var scale = Math.Min(1f, (Width - Padding.Horizontal) / Math.Max(1f, totalWidth));
+        var w = digitWidth * scale;
+        var h = digitHeight * scale;
+        var t = thickness * scale;
+        var spacing = gap * scale;
+        var x = Width - Padding.Right - totalWidth * scale;
+        var y = (Height - h) / 2f;
+
+        foreach (var character in value)
+        {
+            if (character == '.')
+            {
+                using var dotBrush = new SolidBrush(LitColor);
+                var dotSize = Math.Max(3f, t);
+                e.Graphics.FillEllipse(dotBrush, x, y + h - dotSize, dotSize, dotSize);
+                x += 9f * scale;
+                continue;
+            }
+
+            var active = character switch
+            {
+                '0' => "ab cdef".Replace(" ", ""),
+                '1' => "bc",
+                '2' => "abged",
+                '3' => "abgcd",
+                '4' => "fgbc",
+                '5' => "afgcd",
+                '6' => "afgecd",
+                '7' => "abc",
+                '8' => "abcdefg",
+                '9' => "abfgcd",
+                '-' => "g",
+                _ => ""
+            };
+
+            DrawSegment(e.Graphics, 'a', active.Contains('a'), x + t, y, w - 2 * t, t);
+            DrawSegment(e.Graphics, 'g', active.Contains('g'), x + t, y + h / 2 - t / 2, w - 2 * t, t);
+            DrawSegment(e.Graphics, 'd', active.Contains('d'), x + t, y + h - t, w - 2 * t, t);
+            DrawSegment(e.Graphics, 'f', active.Contains('f'), x, y + t, t, h / 2 - 1.5f * t);
+            DrawSegment(e.Graphics, 'b', active.Contains('b'), x + w - t, y + t, t, h / 2 - 1.5f * t);
+            DrawSegment(e.Graphics, 'e', active.Contains('e'), x, y + h / 2 + t / 2, t, h / 2 - 1.5f * t);
+            DrawSegment(e.Graphics, 'c', active.Contains('c'), x + w - t, y + h / 2 + t / 2, t, h / 2 - 1.5f * t);
+            x += w + spacing;
+        }
+    }
+
+    private static void DrawSegment(Graphics graphics, char name, bool lit,
+        float x, float y, float width, float height)
+    {
+        using var brush = new SolidBrush(lit ? LitColor : UnlitColor);
+        graphics.FillRectangle(brush, x, y, Math.Max(1f, width), Math.Max(1f, height));
     }
 }
