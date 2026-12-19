@@ -367,6 +367,12 @@ internal sealed class LcdDisplay : Control
         Font = new Font("Segoe UI", 18F, FontStyle.Bold);
     }
 
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
