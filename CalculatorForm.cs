@@ -311,21 +311,26 @@ public sealed class CalculatorForm : Form
 
     private void HandleKeyboard(object? sender, KeyEventArgs e)
     {
-        string? key = e.KeyCode switch
-        {
-            >= Keys.D0 and <= Keys.D9 => ((int)e.KeyCode - (int)Keys.D0).ToString(),
-            >= Keys.NumPad0 and <= Keys.NumPad9 => ((int)e.KeyCode - (int)Keys.NumPad0).ToString(),
-            Keys.Add => "+",
-            Keys.Subtract => "−",
-            Keys.Multiply => "×",
-            Keys.Divide => "÷",
-            Keys.Decimal or Keys.OemPeriod => ".",
-            Keys.Enter => "=",
-            Keys.Back => "⌫",
-            Keys.Escape => "C",
-            Keys.Delete => "C",
-            _ => null
-        };
+        var code = (int)e.KeyCode;
+        string? key;
+
+        if (code >= (int)Keys.D0 && code <= (int)Keys.D9)
+            key = (code - (int)Keys.D0).ToString();
+        else if (code >= (int)Keys.NumPad0 && code <= (int)Keys.NumPad9)
+            key = (code - (int)Keys.NumPad0).ToString();
+        else
+            key = e.KeyCode switch
+            {
+                Keys.Add => "+",
+                Keys.Subtract => "−",
+                Keys.Multiply => "×",
+                Keys.Divide => "÷",
+                Keys.Decimal or Keys.OemPeriod => ".",
+                Keys.Enter => "=",
+                Keys.Back => "⌫",
+                Keys.Escape or Keys.Delete => "C",
+                _ => null
+            };
 
         if (key is null && e.KeyCode == Keys.OemMinus) key = "−";
         if (key is null && e.KeyCode == Keys.Oemplus)
